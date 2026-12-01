@@ -222,9 +222,9 @@
           <div class="wall-clock-card"><div class="eyebrow">WARSAW TIME · EUROPE/WARSAW</div><div id="wall-clock" class="wall-clock">--:--</div><div id="wall-date" class="wall-date"></div></div>
           <div class="sleep-card" id="sleep-card" data-state="normal">
             <div class="sleep-top"><span class="sleep-heading">☾ Time for rest</span><span class="sleep-state" id="sleep-state">Normal</span></div>
-            <div class="sleep-count-row"><strong id="sleep-count">--:--</strong><span>until 23:00<br>time to be asleep</span></div>
+            <div class="sleep-count-row"><strong id="sleep-count">--:--</strong><span>until 23:00<br>time to go to bed</span></div>
             <div class="sleep-progress" role="progressbar" aria-label="Evening routine progress" aria-valuemin="0" aria-valuemax="100" id="sleep-progress"><span></span></div>
-            <div class="sleep-marks"><span><b>22:30</b> Wind down</span><span><b>23:00</b> Sleep</span></div>
+            <div class="sleep-marks"><span><b>22:30</b> Wind down</span><span><b>23:00</b> Go to bed</span></div>
             <div class="sleep-hint" id="sleep-hint">Make room for a gentle evening.</div>
           </div>
         </aside>
@@ -441,9 +441,9 @@
         $('wall-date').textContent = warsawDate.format(new Date(now));
         const rest = sleepState(now);
         $('sleep-card').setAttribute('data-state', rest.state);
-        $('sleep-state').textContent = { normal: 'Normal', 'wind-down': 'Wind-down', 'sleep-now': 'Sleep now' }[rest.state];
+        $('sleep-state').textContent = { normal: 'Normal', 'wind-down': 'Wind-down', 'sleep-now': 'Bedtime' }[rest.state];
         $('sleep-count').textContent = countdown(rest.remaining);
-        $('sleep-hint').textContent = { normal: 'At 22:30, dim the lights and start winding down.', 'wind-down': 'Time to wind down. Put screens away and get ready for bed.', 'sleep-now': 'Time to be asleep. Rest well — your next day can wait.' }[rest.state];
+        $('sleep-hint').textContent = { normal: 'At 22:30, dim the lights and start winding down.', 'wind-down': 'Time to wind down. Put screens away and get ready for bed.', 'sleep-now': 'Time to go to bed. Rest well — your next day can wait.' }[rest.state];
         const sleepProgress = rest.state === 'sleep-now' ? 100 : rest.progress;
         $('sleep-progress').style.setProperty('--sleep-progress', sleepProgress + '%');
         $('sleep-progress').setAttribute('aria-valuenow', Math.round(sleepProgress));

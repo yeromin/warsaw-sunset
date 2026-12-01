@@ -204,10 +204,11 @@ test('Warsaw sleep routine transitions exactly at 22:30 and 23:00 and stays rest
   page.at('2027-01-01T21:30:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Wind-down');
   page.at('2027-01-01T22:00:00Z');
-  assert.equal(page.element('sleep-state').textContent, 'Sleep now');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
   assert.equal(page.element('sleep-count').textContent, '00:00');
+  assert.match(page.element('sleep-hint').textContent, /^Time to go to bed\./);
   page.at('2027-01-02T02:00:00Z');
-  assert.equal(page.element('sleep-state').textContent, 'Sleep now');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
   page.at('2027-01-02T05:00:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Normal');
   page.choose('tokyo');
