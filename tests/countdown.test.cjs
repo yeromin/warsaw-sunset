@@ -197,15 +197,22 @@ test('dawn and sunset always roll forward at the event and across midnight', () 
   assert.equal(page.element('sun-count').textContent, '15:51');
 });
 
-test('Warsaw sleep routine transitions exactly at 22:30 and 23:00 and stays restful overnight', () => {
-  const page = app('2027-01-01T21:29:59Z');
+test('Warsaw sleep routine transitions exactly at 21:30 and 22:00 and stays restful overnight', () => {
+  const page = app('2027-01-01T20:29:59Z');
   assert.equal(page.element('sleep-state').textContent, 'Normal');
   assert.equal(page.element('sleep-count').textContent, '00:31');
-  page.at('2027-01-01T21:30:00Z');
+  assert.match(page.element('sleep-hint').textContent, /^At 21:30,/);
+  page.at('2027-01-01T20:30:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Wind-down');
-  page.at('2027-01-01T22:00:00Z');
+  assert.equal(page.element('sleep-count').textContent, '00:30');
+  assert.equal(page.element('sleep-progress').attributes['aria-valuenow'], 88);
+  page.at('2027-01-01T20:59:59Z');
+  assert.equal(page.element('sleep-state').textContent, 'Wind-down');
+  assert.equal(page.element('sleep-count').textContent, '00:01');
+  page.at('2027-01-01T21:00:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Bedtime');
   assert.equal(page.element('sleep-count').textContent, '00:00');
+  assert.equal(page.element('sleep-progress').attributes['aria-valuenow'], 100);
   assert.match(page.element('sleep-hint').textContent, /^Time to go to bed\./);
   page.at('2027-01-02T02:00:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Bedtime');
@@ -214,7 +221,10 @@ test('Warsaw sleep routine transitions exactly at 22:30 and 23:00 and stays rest
   page.choose('tokyo');
   assert.equal(page.element('wall-clock').textContent, '06:00');
   assert.equal(page.element('clock').textContent, '14:00');
-  page.at('2027-07-01T20:30:00Z');
+  page.at('2027-07-01T19:30:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Wind-down');
-  assert.equal(page.element('wall-clock').textContent, '22:30');
+  assert.equal(page.element('wall-clock').textContent, '21:30');
+  page.at('2027-07-01T20:00:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
+  assert.equal(page.element('wall-clock').textContent, '22:00');
 });
