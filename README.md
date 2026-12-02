@@ -40,4 +40,6 @@ Make future changes on a separate working branch and use a pull request into the
 
 The large Warsaw clock and all countdowns display hours and minutes, without seconds. Solar countdowns use the selected city: dawn means civil dawn (Sun at −6°), and both dawn and sunset roll forward to tomorrow immediately after today's event. The solar timeline still describes today.
 
-The rest card always follows Europe/Warsaw. It shows Normal before 21:30, Wind-down at 21:30, and Bedtime at 22:00 with a prompt to go to bed. Bedtime stays active until 06:00 with the countdown at zero. The progress bar covers the evening from 18:00 to 22:00. These are the user's routine reminders, not a personalized medical recommendation.
+The rest card follows Europe/Warsaw. Select **Edit** to change the 21:30 wind-down and 22:00 bedtime defaults. **Save** applies both times immediately and remembers them in the current browser.
+
+Bedtime follows wind-down in the routine that starts at 06:00. A time before 06:00 counts toward the previous evening, so a 23:30 wind-down can lead to a 00:30 bedtime. Bedtime stays active until 06:00 with the countdown at zero. The progress bar starts at 18:00 or at wind-down if it starts earlier, and ends at bedtime. When the clocks change, repeated times use the first occurrence and skipped times move forward with the clock.

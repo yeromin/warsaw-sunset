@@ -5,6 +5,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const eveningScheduleKey = 'sunset-evening-schedule';
 function app(iso, { storage = new Map(), storageBlocked = false } = {}) {
   let now = Date.parse(iso);
   const elements = new Map();
@@ -16,7 +17,11 @@ function app(iso, { storage = new Map(), storageBlocked = false } = {}) {
       appendChild(child) { this.children.push(child); },
       replaceChildren(...children) { this.children = children; },
       setAttribute(name, value) { this.attributes[name] = value; },
+      removeAttribute(name) { delete this.attributes[name]; },
       addEventListener(name, callback) { this.events[name] = callback; },
+      showModal() { this.open = true; },
+      close() { this.open = false; },
+      focus() { this.focused = true; },
       querySelector() { return { textContent: id }; }
     });
     return elements.get(id);
@@ -32,7 +37,7 @@ function app(iso, { storage = new Map(), storageBlocked = false } = {}) {
     setInterval() {}
   };
   context.localStorage = {
-    getItem(key) { if (storageBlocked) throw new Error('Storage blocked'); return storage.get(key); },
+    getItem(key) { if (storageBlocked) throw new Error('Storage blocked'); return storage.get(key) ?? null; },
     setItem(key, value) { if (storageBlocked) throw new Error('Storage blocked'); storage.set(key, value); }
   };
   const instrumented = script.replace('      setInterval(tick, 1000);',
@@ -227,4 +232,108 @@ test('Warsaw sleep routine transitions exactly at 21:30 and 22:00 and stays rest
   page.at('2027-07-01T20:00:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Bedtime');
   assert.equal(page.element('wall-clock').textContent, '22:00');
+});
+
+function saveEveningSchedule(page, windDown, bedtime) {
+  page.element('sleep-edit').events.click();
+  page.element('sleep-wind-down-input').value = windDown;
+  page.element('sleep-bedtime-input').value = bedtime;
+  page.element('sleep-settings-form').events.submit({ preventDefault() {} });
+}
+
+test('the evening editor starts with defaults, discards canceled edits and remembers saved times', () => {
+  const storage = new Map();
+  const start = '2027-01-01T19:00:00Z';
+  const page = app(start, { storage });
+  page.element('sleep-edit').events.click();
+  assert.equal(page.element('sleep-settings').open, true);
+  assert.equal(page.element('sleep-wind-down-input').value, '21:30');
+  assert.equal(page.element('sleep-bedtime-input').value, '22:00');
+  page.element('sleep-wind-down-input').value = '20:15';
+  page.element('sleep-settings-cancel').events.click();
+  assert.equal(page.element('sleep-settings').open, false);
+  assert.equal(page.element('sleep-wind-down-time').textContent, '21:30');
+  assert.equal(storage.has(eveningScheduleKey), false);
+
+  saveEveningSchedule(page, '20:15', '20:45');
+  assert.equal(page.element('sleep-settings').open, false);
+  assert.equal(page.element('sleep-wind-down-time').textContent, '20:15');
+  assert.equal(page.element('sleep-bedtime').textContent, '20:45');
+  assert.equal(page.element('sleep-target-time').textContent, '20:45');
+  assert.equal(page.element('sleep-count').textContent, '00:45');
+  assert.match(page.element('sleep-hint').textContent, /^At 20:15,/);
+
+  const reopened = app(start, { storage });
+  reopened.element('sleep-edit').events.click();
+  assert.equal(reopened.element('sleep-wind-down-input').value, '20:15');
+  assert.equal(reopened.element('sleep-bedtime-input').value, '20:45');
+  reopened.choose('tokyo');
+  reopened.at('2027-01-01T19:15:00Z');
+  assert.equal(reopened.element('sleep-state').textContent, 'Wind-down');
+  reopened.at('2027-01-01T19:45:00Z');
+  assert.equal(reopened.element('sleep-state').textContent, 'Bedtime');
+  assert.equal(reopened.element('sleep-count').textContent, '00:00');
+});
+
+test('invalid evening times leave the editor open and keep the active schedule', () => {
+  const saved = JSON.stringify({ windDown: '20:00', bedtime: '21:00' });
+  const storage = new Map([[eveningScheduleKey, saved]]);
+  const page = app('2027-01-01T18:00:00Z', { storage });
+  saveEveningSchedule(page, '22:00', '21:00');
+  assert.equal(page.element('sleep-settings').open, true);
+  assert.equal(page.element('sleep-settings-error').hidden, false);
+  assert.equal(page.element('sleep-bedtime-input').attributes['aria-invalid'], 'true');
+  assert.equal(page.element('sleep-count').textContent, '02:00');
+  assert.equal(storage.get(eveningScheduleKey), saved);
+});
+
+test('bedtime after midnight belongs to the preceding evening and resets at 06:00', () => {
+  const page = app('2027-01-01T22:29:59Z');
+  saveEveningSchedule(page, '23:30', '00:30');
+  assert.equal(page.element('sleep-state').textContent, 'Normal');
+  assert.equal(page.element('sleep-count').textContent, '01:01');
+  page.at('2027-01-01T22:30:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Wind-down');
+  page.at('2027-01-01T23:00:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Wind-down');
+  assert.equal(page.element('sleep-count').textContent, '00:30');
+  page.at('2027-01-01T23:30:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
+  page.at('2027-01-02T05:00:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Normal');
+  assert.equal(page.element('sleep-count').textContent, '18:30');
+});
+
+test('the overnight countdown handles skipped and repeated Warsaw clock times', () => {
+  const page = app('2027-03-28T00:45:00Z');
+  saveEveningSchedule(page, '23:30', '02:30');
+  assert.equal(page.element('sleep-state').textContent, 'Wind-down');
+  assert.equal(page.element('sleep-count').textContent, '00:45');
+  page.at('2027-03-28T01:00:00Z');
+  assert.equal(page.element('wall-clock').textContent, '03:00');
+  assert.equal(page.element('sleep-count').textContent, '00:30');
+  page.at('2027-03-28T01:30:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
+
+  page.at('2027-10-31T00:29:59Z');
+  assert.equal(page.element('sleep-state').textContent, 'Wind-down');
+  page.at('2027-10-31T00:30:00Z');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
+  page.at('2027-10-31T01:15:00Z');
+  assert.equal(page.element('wall-clock').textContent, '02:15');
+  assert.equal(page.element('sleep-state').textContent, 'Bedtime');
+});
+
+test('invalid stored times fall back to defaults and blocked storage permits a session edit', () => {
+  const start = '2027-01-01T19:00:00Z';
+  for (const saved of ['{', '{"windDown":"25:00","bedtime":"22:00"}', '{"windDown":"22:00","bedtime":"22:00"}']) {
+    const page = app(start, { storage: new Map([[eveningScheduleKey, saved]]) });
+    assert.equal(page.element('sleep-wind-down-time').textContent, '21:30');
+    assert.equal(page.element('sleep-bedtime').textContent, '22:00');
+  }
+  const privatePage = app(start, { storageBlocked: true });
+  assert.equal(privatePage.element('sleep-count').textContent, '02:00');
+  saveEveningSchedule(privatePage, '20:15', '20:45');
+  assert.equal(privatePage.element('sleep-count').textContent, '00:45');
+  assert.equal(privatePage.element('sleep-save-note').hidden, false);
 });
