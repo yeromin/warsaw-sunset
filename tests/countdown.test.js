@@ -1,19 +1,25 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { startDashboard } from '../js/app.js';
+import { CITIES, DEFAULT_CITY } from '../js/cities.js';
+import { getEveningEvents, getEveningState, getRoutineDay, makeEveningSchedule } from '../js/evening.js';
+import { getSchedule } from '../js/solar.js';
+import { DAY_MS, HOUR_MS, MINUTE_MS, createCalendarFormatter, localDate } from '../js/time.js';
 
-const html = fs.readFileSync(new URL('../index.html', `file://${__filename}`), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const eveningScheduleKey = 'sunset-evening-schedule';
+const warsawCalendar = createCalendarFormatter(DEFAULT_CITY.zone);
+
 function app(iso, { storage = new Map(), storageBlocked = false } = {}) {
   let now = Date.parse(iso);
+  let tick;
   const elements = new Map();
-  const element = id => {
-    if (!elements.has(id)) elements.set(id, {
-      textContent: '', hidden: false, children: [], attributes: {}, styles: {}, events: {},
+  function createElement() {
+    const descendants = new Map();
+    return {
+      textContent: '', hidden: false, children: [], attributes: {}, events: {},
       style: { setProperty(name, value) { this[name] = value; } },
-      classList: { toggle() {} },
+      classList: { add() {}, toggle() {} },
+      set id(value) { elements.set(value, this); },
       appendChild(child) { this.children.push(child); },
       replaceChildren(...children) { this.children = children; },
       setAttribute(name, value) { this.attributes[name] = value; },
@@ -22,30 +28,36 @@ function app(iso, { storage = new Map(), storageBlocked = false } = {}) {
       showModal() { this.open = true; },
       close() { this.open = false; },
       focus() { this.focused = true; },
-      querySelector() { return { textContent: id }; }
-    });
+      querySelector(selector) {
+        if (!descendants.has(selector)) descendants.set(selector, createElement());
+        return descendants.get(selector);
+      }
+    };
+  }
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, createElement());
     return elements.get(id);
-  };
+  }
+  for (const id of ['timeline-point-template', 'milestone-template']) {
+    element(id).content = { firstElementChild: { cloneNode: createElement } };
+  }
+
   class Clock extends Date { static now() { return now; } }
-  const context = {
-    Date: Clock, Intl, Math, Number, Object, String,
+  startDashboard({
+    Date: Clock,
     document: {
-      getElementById: element, querySelector: element,
-      createElement: () => element(Symbol()), createTextNode: text => ({textContent: text}),
+      getElementById: element, createElement,
       addEventListener() {}, hidden: false
     },
-    setInterval() {}
-  };
-  context.localStorage = {
-    getItem(key) { if (storageBlocked) throw new Error('Storage blocked'); return storage.get(key) ?? null; },
-    setItem(key, value) { if (storageBlocked) throw new Error('Storage blocked'); storage.set(key, value); }
-  };
-  const instrumented = script.replace('      setInterval(tick, 1000);',
-    '      globalThis.api = { getSchedule, localDate, nextDay, tick, countdown, cities };\n      setInterval(tick, 1000);');
-  vm.runInNewContext(instrumented, context);
+    setInterval(callback) { tick = callback; },
+    localStorage: {
+      getItem(key) { if (storageBlocked) throw new Error('Storage blocked'); return storage.get(key) ?? null; },
+      setItem(key, value) { if (storageBlocked) throw new Error('Storage blocked'); storage.set(key, value); }
+    }
+  });
   return {
-    ...context.api, element,
-    at(iso) { now = Date.parse(iso); context.api.tick(); },
+    element,
+    at(iso) { now = Date.parse(iso); tick(); },
     choose(id) { element('city-select').value = id; element('city-select').events.change(); }
   };
 }
@@ -55,6 +67,12 @@ test('original November schedule, seven dots and live countdowns remain intact',
   assert.equal(page.element('clock').textContent, '15:00');
   assert.equal(page.element('sun-count').textContent, '00:53');
   assert.equal(page.element('dark-count').textContent, '02:50');
+  assert.equal(page.element('track').children.length, 7);
+  assert.equal(page.element('evening-milestones').children.length, 4);
+  assert.equal(page.element('point-sunset').attributes['aria-label'], 'Sunset at 15:53. In 00:53');
+  assert.equal(page.element('mile-sunset').querySelector('.m-title').textContent, 'Sunset');
+  assert.equal(page.element('point-sunset').style['--point-color'],
+    page.element('mile-sunset').querySelector('.m-dot').style['--color']);
   for (const name of ['dawnFaint', 'dawn', 'rise', 'sunset', 'civil', 'nautical', 'dark']) {
     assert.equal(page.element(`point-${name}`).hidden, false);
     assert.match(page.element(`tip-time-${name}`).textContent, /^\d\d:\d\d$/);
@@ -73,11 +91,17 @@ test('Warsaw midnight recalculates while the page stays open', () => {
   assert.equal(page.element('morning-light').textContent, '06:10');
 });
 
-test('summer dawn uses the previous UTC day; absent astronomical night does not crash', () => {
+test('summer dawn can fall on the previous UTC day and missing astronomical night is handled', () => {
   const page = app('2027-06-21T10:00:00Z');
-  const times = page.getSchedule({y: 2027, m: 6, d: 21});
+  const day = { y: 2027, m: 6, d: 21 };
+  const tokyo = CITIES.find(city => city.id === 'tokyo');
+  const tokyoDawn = getSchedule(day, tokyo).dawnFaint;
+  assert.equal(new Date(tokyoDawn).getUTCDate(), 20);
+  assert.deepEqual(localDate(tokyoDawn, createCalendarFormatter(tokyo.zone)), day);
+
+  const times = getSchedule(day, DEFAULT_CITY);
   assert.ok(times.dawnFaint < times.dawn && times.dawn < times.rise);
-  assert.equal(page.localDate(new Date(times.dawnFaint)).d, 21);
+  assert.deepEqual(localDate(times.dawnFaint, warsawCalendar), day);
   assert.ok(Number.isNaN(times.dark));
   assert.equal(page.element('dark-count').textContent, 'No full darkness');
   assert.equal(page.element('point-dark').hidden, true);
@@ -107,11 +131,12 @@ test('changing city updates clock, solar schedule, every dot and the morning for
   assert.notEqual(page.element('morning-light').textContent, dawn);
   assert.equal(page.element('local-time-note').textContent, 'Live countdown · New York local time · Updated every second');
   assert.equal(page.element('solar-reference').href, 'https://www.timeanddate.com/sun/usa/new-york');
+  const newYork = CITIES.find(city => city.id === 'new-york');
+  const times = getSchedule({ y: 2026, m: 11, d: 9 }, newYork);
   for (const name of ['dawnFaint', 'dawn', 'rise', 'sunset', 'civil', 'nautical', 'dark']) {
     assert.match(page.element(`tip-time-${name}`).textContent, /^\d\d:\d\d$/);
-    const timestamp = page.getSchedule({y: 2026, m: 11, d: 9})[name];
     assert.equal(page.element(`tip-time-${name}`).textContent,
-      new Intl.DateTimeFormat('en-GB', {timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(timestamp));
+      new Intl.DateTimeFormat('en-GB', {timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(times[name]));
   }
   page.choose('warsaw');
   assert.equal(page.element('time-sunset').textContent, warsaw);
@@ -152,17 +177,18 @@ test('city choice survives reload, with safe fallback for obsolete choices and u
 
 test('all supported cities retain valid solar event order throughout a full year', () => {
   const page = app('2027-01-01T12:00:00Z');
-  for (const city of page.cities) {
+  for (const city of CITIES) {
     page.choose(city.id);
-    for (let time = Date.UTC(2027, 0, 1); time < Date.UTC(2028, 0, 1); time += 86400000) {
+    const calendar = createCalendarFormatter(city.zone);
+    for (let time = Date.UTC(2027, 0, 1); time < Date.UTC(2028, 0, 1); time += DAY_MS) {
       const date = new Date(time);
       const day = {y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate()};
-      const schedule = page.getSchedule(day);
+      const schedule = getSchedule(day, city);
       const times = Object.values(schedule).filter(Number.isFinite);
       assert.ok(Number.isFinite(schedule.dawnFaint) && Number.isFinite(schedule.nautical));
       for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1], `${city.id} ${date.toISOString()}`);
-      assert.equal(page.localDate(new Date(schedule.rise)).d, day.d, `${city.id} sunrise date`);
-      assert.equal(page.localDate(new Date(schedule.sunset)).d, day.d, `${city.id} sunset date`);
+      assert.deepEqual(localDate(schedule.rise, calendar), day, `${city.id} sunrise date`);
+      assert.deepEqual(localDate(schedule.sunset, calendar), day, `${city.id} sunset date`);
       page.at(new Date(time).toISOString());
       for (const id of ['sun-count', 'dark-count', 'morning-count', 'time-sunset', 'morning-light']) {
         assert.doesNotMatch(page.element(id).textContent, /NaN|Invalid/, `${city.id} ${id} ${date.toISOString()}`);
@@ -173,14 +199,14 @@ test('all supported cities retain valid solar event order throughout a full year
 
 test('three full years render without invalid times or reversed solar events', () => {
   const page = app('2026-01-01T12:00:00Z');
-  for (let time = Date.UTC(2026, 0, 1); time < Date.UTC(2029, 0, 1); time += 86400000) {
+  for (let time = Date.UTC(2026, 0, 1); time < Date.UTC(2029, 0, 1); time += DAY_MS) {
     const date = new Date(time);
     const day = {y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate()};
-    const schedule = page.getSchedule(day);
+    const schedule = getSchedule(day, DEFAULT_CITY);
     const times = Object.values(schedule).filter(Number.isFinite);
     for (let i = 1; i < times.length; i++) assert.ok(times[i] > times[i - 1], JSON.stringify(day));
     for (const hour of [0, 6, 12, 18, 23]) {
-      page.at(new Date(time + hour * 3600000).toISOString());
+      page.at(new Date(time + hour * HOUR_MS).toISOString());
       for (const [id, node] of ['sun-count', 'dark-count', 'morning-count', 'time-sunset'].map(id => [id, page.element(id)])) {
         assert.doesNotMatch(node.textContent, /NaN|Invalid/, `${String(id)} ${date.toISOString()}`);
       }
@@ -305,7 +331,17 @@ test('bedtime after midnight belongs to the preceding evening and resets at 06:0
 });
 
 test('the overnight countdown handles skipped and repeated Warsaw clock times', () => {
-  const page = app('2027-03-28T00:45:00Z');
+  const spring = '2027-03-28T00:45:00Z';
+  const autumn = '2027-10-31T00:29:59Z';
+  const schedule = makeEveningSchedule('23:30', '02:30');
+  const springNow = Date.parse(spring);
+  const springEvents = getEveningEvents(getRoutineDay(springNow), schedule);
+  assert.equal(springEvents.bedtime, Date.parse('2027-03-28T01:30:00Z'));
+  assert.equal(getEveningState(springNow, springEvents).remaining, 45 * MINUTE_MS);
+  const autumnEvents = getEveningEvents(getRoutineDay(Date.parse(autumn)), schedule);
+  assert.equal(autumnEvents.bedtime, Date.parse('2027-10-31T00:30:00Z'));
+
+  const page = app(spring);
   saveEveningSchedule(page, '23:30', '02:30');
   assert.equal(page.element('sleep-state').textContent, 'Wind-down');
   assert.equal(page.element('sleep-count').textContent, '00:45');
@@ -315,7 +351,7 @@ test('the overnight countdown handles skipped and repeated Warsaw clock times', 
   page.at('2027-03-28T01:30:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Bedtime');
 
-  page.at('2027-10-31T00:29:59Z');
+  page.at(autumn);
   assert.equal(page.element('sleep-state').textContent, 'Wind-down');
   page.at('2027-10-31T00:30:00Z');
   assert.equal(page.element('sleep-state').textContent, 'Bedtime');
