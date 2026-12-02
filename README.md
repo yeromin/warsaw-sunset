@@ -32,7 +32,7 @@ Checks cover city switching, remembered selections, unavailable storage, local d
 
 ## GitHub Pages
 
-The publishing branch is `migration/github-pages`. In **Settings → Pages**, choose **Deploy from a branch**, this branch and **/(root)**, then save. `.nojekyll` keeps deployment as plain HTML. All page resources are inline, so project subpaths work without configuration.
+The publishing branch is `migration/github-pages`. In **Settings → Pages**, choose **Deploy from a branch**, this branch and **/(root)**, then save. `.nojekyll` keeps deployment as plain HTML. The favicon uses a relative URL so it works under `/warsaw-sunset/`.
 
 Make future changes on a separate working branch and use a pull request into the publishing branch.
 
