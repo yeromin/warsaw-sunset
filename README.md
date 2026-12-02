@@ -1,6 +1,8 @@
 # Warsaw Sunset
 
-A browser is all you need to open [the live dashboard](https://yeromin.github.io/warsaw-sunset/).
+A browser is all you need to open either edition. [JavaScript dashboard](https://yeromin.github.io/warsaw-sunset/) · [Rust dashboard](https://yeromin.github.io/warsaw-sunset-rust/)
+
+The Rust and WebAssembly edition uses Cargo for tests and Trunk for local development and builds. [Rust setup instructions](https://github.com/yeromin/warsaw-sunset-rust#run-locally)
 
 A self-contained sunrise, sunset and twilight tracker, with Warsaw as the default city. It fills the browser window with a live sky, countdowns and seven interactive timeline milestones. Evening and morning details sit side by side on desktop so they remain visible without scrolling; smaller screens use a stacked layout.
 
@@ -10,7 +12,7 @@ Use the expand button in the top-right corner for a full-screen display. Press E
 
 ## Run locally
 
-Local development uses Node.js 22.12 or later and npm. From the repository root, install the locked dependencies and start the Vite development server.
+Local development for the JavaScript edition uses Node.js 22.12 or later and npm. From the repository root, install the locked dependencies and start the Vite development server.
 
 ```sh
 npm ci
