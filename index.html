@@ -156,8 +156,15 @@
     .sleep-card[data-state="wind-down"] { --rest: #e3c394; border-color: #e3c39470; background: #2d2635e8; box-shadow: 0 0 40px #e3c39412; }
     .sleep-card[data-state="sleep-now"] { --rest: #c7b6e6; border-color: #c7b6e67a; background: #242039ed; box-shadow: 0 0 45px #c7b6e619; }
     .sleep-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .sleep-heading { font-size: 13px; color: #e1e5ee; }
+    .sleep-heading { margin-right: auto; font-size: 13px; color: #e1e5ee; }
     .sleep-state { padding: 4px 8px; border-radius: 20px; background: #ffffff0a; color: var(--rest); font-size: 10px; }
+    .sleep-edit, .sleep-settings-actions button {
+      padding: 5px 10px; border: 1px solid #ffffff30; border-radius: 8px;
+      background: #ffffff0d; color: #e1e5ee; font: inherit; cursor: pointer;
+    }
+    .sleep-edit { font-size: 11px; }
+    .sleep-edit:hover, .sleep-settings-actions button:hover { border-color: #ffffff65; }
+    .sleep-edit:focus-visible, .sleep-settings :is(input, button):focus-visible { outline: 2px solid #ffcf91; outline-offset: 3px; }
     .sleep-count-row { display: flex; align-items: center; gap: 16px; margin: 13px 0; }
     .sleep-count-row strong { font: 550 clamp(27px, 2.6vw, 44px) ui-monospace, monospace; color: var(--rest); letter-spacing: -1px; }
     .sleep-count-row > span { color: #b6bdd0; font-size: 10px; line-height: 1.6; }
@@ -166,6 +173,24 @@
     .sleep-marks { display: flex; justify-content: space-between; margin-top: 8px; color: #a7b3c5; font-size: 10px; }
     .sleep-marks b { color: var(--rest); margin-right: 4px; font-weight: 600; }
     .sleep-hint { margin-top: 11px; color: var(--rest); font-size: 11px; line-height: 1.4; }
+    .sleep-settings {
+      width: min(390px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 24px;
+      border: 1px solid #b4cfc353; border-radius: 18px; background: #101d2a; color: #e1e5ee;
+      box-shadow: 0 16px 70px #0007;
+    }
+    .sleep-settings::backdrop { background: #050a1bb8; }
+    .sleep-settings h2 { margin: 0 0 6px; font-size: 18px; }
+    .sleep-settings p { margin: 0; color: #b6bdd0; font-size: 13px; line-height: 1.45; }
+    .sleep-settings label { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; }
+    .sleep-settings input {
+      width: 100%; padding: 9px 10px; border: 1px solid #ffffff30; border-radius: 8px;
+      background: #0c1424; color: #f8f9ff; font: inherit;
+    }
+    .sleep-settings .sleep-settings-error { margin-top: 12px; color: #ffb5ad; }
+    .sleep-settings-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; font-size: 13px; }
+    .sleep-settings-actions button { min-height: 36px; padding: 7px 13px; }
+    .sleep-settings-actions button[type="submit"] { background: #a8cbbd; color: #10251c; font-weight: 650; }
+    .sleep-save-note { margin: 8px 0 0; color: #e3c394; font-size: 11px; line-height: 1.4; }
     @media (max-width: 1100px) and (min-width: 901px) { .hero-grid { gap: 24px; grid-template-columns: 1.2fr 1fr; } .solar-countdowns { gap: 12px; } .solar-timer + .solar-timer { padding-left: 12px; } .solar-timer .counter { font-size: 32px; } }
     @media (max-width: 900px) {
       .app { height: auto; min-height: 100svh; grid-template-rows: auto auto; }
@@ -221,11 +246,16 @@
         <aside class="evening-aside" aria-label="Warsaw clock and evening routine">
           <div class="wall-clock-card"><div class="eyebrow">WARSAW TIME · EUROPE/WARSAW</div><div id="wall-clock" class="wall-clock">--:--</div><div id="wall-date" class="wall-date"></div></div>
           <div class="sleep-card" id="sleep-card" data-state="normal">
-            <div class="sleep-top"><span class="sleep-heading">☾ Time for rest</span><span class="sleep-state" id="sleep-state">Normal</span></div>
-            <div class="sleep-count-row"><strong id="sleep-count">--:--</strong><span>until 22:00<br>time to go to bed</span></div>
+            <div class="sleep-top">
+              <span class="sleep-heading">☾ Time for rest</span>
+              <span class="sleep-state" id="sleep-state">Normal</span>
+              <button class="sleep-edit" id="sleep-edit" type="button" aria-label="Edit evening schedule" aria-haspopup="dialog" aria-controls="sleep-settings" hidden>Edit</button>
+            </div>
+            <div class="sleep-count-row"><strong id="sleep-count">--:--</strong><span>until <span id="sleep-target-time">22:00</span><br>time to go to bed</span></div>
             <div class="sleep-progress" role="progressbar" aria-label="Evening routine progress" aria-valuemin="0" aria-valuemax="100" id="sleep-progress"><span></span></div>
-            <div class="sleep-marks"><span><b>21:30</b> Wind down</span><span><b>22:00</b> Go to bed</span></div>
+            <div class="sleep-marks"><span><b id="sleep-wind-down-time">21:30</b> Wind down</span><span><b id="sleep-bedtime">22:00</b> Go to bed</span></div>
             <div class="sleep-hint" id="sleep-hint">Make room for a gentle evening.</div>
+            <p class="sleep-save-note" id="sleep-save-note" role="status" hidden>This browser couldn’t remember the schedule. These times apply until you reload.</p>
           </div>
         </aside>
       </div>
@@ -281,6 +311,19 @@
       <div class="footer"><span id="local-time-note">Live countdown · Warsaw local time · Updated every second</span><span>Solar times: <a id="solar-reference" href="https://www.timeanddate.com/sun/poland/warsaw" target="_blank" rel="noopener noreferrer">timeanddate.com</a> · Sky is illustrative</span></div>
     </section>
   </main>
+  <dialog class="sleep-settings" id="sleep-settings" aria-labelledby="sleep-settings-title" aria-describedby="sleep-settings-description">
+    <form id="sleep-settings-form">
+      <h2 id="sleep-settings-title">Evening schedule</h2>
+      <p id="sleep-settings-description">Times follow the Warsaw clock.</p>
+      <label>Wind down <input id="sleep-wind-down-input" type="time" required autofocus></label>
+      <label>Go to bed <input id="sleep-bedtime-input" type="time" required></label>
+      <p class="sleep-settings-error" id="sleep-settings-error" role="alert" hidden>Choose a bedtime after wind-down. Times before 06:00 count toward the previous evening.</p>
+      <div class="sleep-settings-actions">
+        <button id="sleep-settings-cancel" type="button">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
   <script>
     (() => {
       const cities = [
@@ -302,8 +345,13 @@
       const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
       let fmt, clockFmt, dayFmt, partFmt;
 
+      function numericDateParts(formatter, timestamp) {
+        return Object.fromEntries(formatter.formatToParts(timestamp)
+          .filter(part => part.type !== 'literal')
+          .map(part => [part.type, Number(part.value)]));
+      }
       function localDate(now) {
-        const parts = Object.fromEntries(partFmt.formatToParts(now).filter(part => part.type !== 'literal').map(part => [part.type, +part.value]));
+        const parts = numericDateParts(partFmt, now);
         return { y: parts.year, m: parts.month, d: parts.day };
       }
       function nextDay(date) {
@@ -395,20 +443,78 @@
         $('stars').appendChild(star);
       }
 
-      const warsawClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      const warsawClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
       const warsawDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', weekday: 'long', day: 'numeric', month: 'long' });
-      const eveningStartSeconds = 18 * 3600;
-      const windDownSeconds = 21 * 3600 + 30 * 60;
-      const bedtimeSeconds = 22 * 3600;
+      const warsawDateTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+      });
+      const dayMilliseconds = 24 * 3600000;
+      const morningOffset = 6 * 3600000;
+      const eveningOffset = 18 * 3600000;
+      const eveningScheduleKey = 'sunset-evening-schedule';
+      const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+      let eveningSchedule, eveningEvents;
+
+      function routineOffset(time) {
+        const [hour, minute] = time.split(':').map(Number);
+        const offset = (hour * 60 + minute) * 60000;
+        return offset < morningOffset ? offset + dayMilliseconds : offset;
+      }
+      function makeEveningSchedule(windDown, bedtime) {
+        if (typeof windDown !== 'string' || typeof bedtime !== 'string' ||
+            !timePattern.test(windDown) || !timePattern.test(bedtime)) return null;
+        const windDownOffset = routineOffset(windDown);
+        const bedtimeOffset = routineOffset(bedtime);
+        if (windDownOffset >= bedtimeOffset) return null;
+        return { windDown, bedtime, windDownOffset, bedtimeOffset };
+      }
+      function readEveningSchedule() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(eveningScheduleKey));
+          const parsed = makeEveningSchedule(saved?.windDown, saved?.bedtime);
+          if (parsed) return parsed;
+        } catch { /* Fall back to the defaults when storage is unavailable or invalid. */ }
+        return makeEveningSchedule('21:30', '22:00');
+      }
+      function applyEveningSchedule(updated) {
+        eveningSchedule = updated;
+        eveningEvents = undefined;
+        $('sleep-wind-down-time').textContent = updated.windDown;
+        $('sleep-bedtime').textContent = updated.bedtime;
+        $('sleep-target-time').textContent = updated.bedtime;
+      }
+
+      function warsawWallTime(timestamp) {
+        const { year, month, day, hour, minute, second } = numericDateParts(warsawDateTime, timestamp);
+        return Date.UTC(year, month - 1, day, hour, minute, second);
+      }
+      function warsawInstant(wallTime) {
+        // Check the UTC offsets on both sides of any daylight-saving change.
+        const before = wallTime - dayMilliseconds;
+        const after = wallTime + dayMilliseconds;
+        const withEarlierOffset = wallTime - (warsawWallTime(before) - before);
+        const withLaterOffset = wallTime - (warsawWallTime(after) - after);
+        if (withEarlierOffset === withLaterOffset || warsawWallTime(withEarlierOffset) === wallTime) return withEarlierOffset;
+        if (warsawWallTime(withLaterOffset) === wallTime) return withLaterOffset;
+        // A missing local time moves forward by the clock change.
+        return Math.max(withEarlierOffset, withLaterOffset);
+      }
 
       function sleepState(now) {
-        const parts = warsawClock.format(new Date(now)).split(':').map(Number);
-        const seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
-        const state = seconds >= bedtimeSeconds || seconds < 6 * 3600 ? 'sleep-now' : seconds >= windDownSeconds ? 'wind-down' : 'normal';
+        const routineDay = Math.floor((warsawWallTime(now) - morningOffset) / dayMilliseconds) * dayMilliseconds;
+        if (eveningEvents?.routineDay !== routineDay) {
+          const bedtime = warsawInstant(routineDay + eveningSchedule.bedtimeOffset);
+          const windDown = Math.min(bedtime, warsawInstant(routineDay + eveningSchedule.windDownOffset));
+          const progressStart = Math.min(windDown, warsawInstant(routineDay + eveningOffset));
+          eveningEvents = { routineDay, bedtime, windDown, progressStart };
+        }
+        const { bedtime, windDown, progressStart } = eveningEvents;
+        if (now >= bedtime) return { state: 'sleep-now', remaining: 0, progress: 100 };
         return {
-          state,
-          remaining: state === 'sleep-now' ? 0 : (bedtimeSeconds - seconds) * 1000,
-          progress: clamp((seconds - eveningStartSeconds) / (bedtimeSeconds - eveningStartSeconds) * 100, 0, 100)
+          state: now >= windDown ? 'wind-down' : 'normal',
+          remaining: bedtime - now,
+          progress: now > progressStart ? (now - progressStart) / (bedtime - progressStart) * 100 : 0
         };
       }
 
@@ -445,16 +551,19 @@
         $('dawn-sub').textContent = 'Civil dawn · ' + (now < times.dawn ? 'Today ' : 'Tomorrow ') + timeText(nextDawn);
         $('sun-count').textContent = countdown(nextSunset - now);
         $('sun-sub').textContent = (beforeSunset ? 'Today ' : 'Tomorrow ') + timeText(nextSunset);
-        $('wall-clock').textContent = warsawClock.format(new Date(now)).slice(0, 5);
+        $('wall-clock').textContent = warsawClock.format(now);
         $('wall-date').textContent = warsawDate.format(new Date(now));
         const rest = sleepState(now);
         $('sleep-card').setAttribute('data-state', rest.state);
         $('sleep-state').textContent = { normal: 'Normal', 'wind-down': 'Wind-down', 'sleep-now': 'Bedtime' }[rest.state];
         $('sleep-count').textContent = countdown(rest.remaining);
-        $('sleep-hint').textContent = { normal: 'At 21:30, dim the lights and start winding down.', 'wind-down': 'Time to wind down. Put screens away and get ready for bed.', 'sleep-now': 'Time to go to bed. Rest well — your next day can wait.' }[rest.state];
-        const sleepProgress = rest.state === 'sleep-now' ? 100 : rest.progress;
-        $('sleep-progress').style.setProperty('--sleep-progress', sleepProgress + '%');
-        $('sleep-progress').setAttribute('aria-valuenow', Math.round(sleepProgress));
+        $('sleep-hint').textContent = {
+          normal: `At ${eveningSchedule.windDown}, dim the lights and start winding down.`,
+          'wind-down': 'Time to wind down. Put screens away and get ready for bed.',
+          'sleep-now': 'Time to go to bed. Rest well — your next day can wait.'
+        }[rest.state];
+        $('sleep-progress').style.setProperty('--sleep-progress', rest.progress + '%');
+        $('sleep-progress').setAttribute('aria-valuenow', Math.round(rest.progress));
         const hasDark = Number.isFinite(times.dark);
         $('dark-count').textContent = !hasDark ? 'No full darkness' : beforeDark ? countdown(times.dark - now) : 'Night is here';
         $('dark-count').classList.toggle('words', !beforeDark);
@@ -530,6 +639,45 @@
           try { localStorage.setItem('sunset-city', city.id); } catch { /* Storage may be unavailable in private or embedded views. */ }
         }
       }
+
+      const sleepEdit = $('sleep-edit');
+      const sleepDialog = $('sleep-settings');
+      const sleepForm = $('sleep-settings-form');
+      const windDownInput = $('sleep-wind-down-input');
+      const bedtimeInput = $('sleep-bedtime-input');
+      const sleepError = $('sleep-settings-error');
+      function clearSleepError() {
+        sleepError.hidden = true;
+        bedtimeInput.removeAttribute('aria-invalid');
+      }
+      applyEveningSchedule(readEveningSchedule());
+      sleepEdit.addEventListener('click', () => {
+        windDownInput.value = eveningSchedule.windDown;
+        bedtimeInput.value = eveningSchedule.bedtime;
+        clearSleepError();
+        sleepDialog.showModal();
+      });
+      sleepEdit.hidden = false;
+      $('sleep-settings-cancel').addEventListener('click', () => sleepDialog.close());
+      sleepForm.addEventListener('input', clearSleepError);
+      sleepForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const updated = makeEveningSchedule(windDownInput.value, bedtimeInput.value);
+        if (!updated) {
+          sleepError.hidden = false;
+          bedtimeInput.setAttribute('aria-invalid', 'true');
+          bedtimeInput.focus();
+          return;
+        }
+        let remembered = true;
+        try {
+          localStorage.setItem(eveningScheduleKey, JSON.stringify({ windDown: updated.windDown, bedtime: updated.bedtime }));
+        } catch { remembered = false; }
+        applyEveningSchedule(updated);
+        tick();
+        sleepDialog.close();
+        $('sleep-save-note').hidden = remembered;
+      });
 
       const citySelect = $('city-select');
       citySelect.replaceChildren();
