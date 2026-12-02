@@ -1,6 +1,6 @@
 # Warsaw Sunset
 
-Live site: https://yeromin.github.io/warsaw-sunset/
+A browser is all you need to open [the live dashboard](https://yeromin.github.io/warsaw-sunset/).
 
 A self-contained sunrise, sunset and twilight tracker, with Warsaw as the default city. It fills the browser window with a live sky, countdowns and seven interactive timeline milestones. Evening and morning details sit side by side on desktop so they remain visible without scrolling; smaller screens use a stacked layout.
 
@@ -10,26 +10,20 @@ Use the expand button in the top-right corner for a full-screen display. Press E
 
 ## Run locally
 
-Use Node.js 22.12 or later and run these commands from the repository root.
+Local development uses Node.js 22.12 or later and npm. From the repository root, install the locked dependencies and start the Vite development server.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the Vite development server](http://localhost:5173/warsaw-sunset/). Solar events are calculated in the browser for the selected city. Dates and times include local daylight saving changes, regardless of the visitor's timezone. The page refreshes every second and recalculates when the city's local date changes.
-
-Civil twilight uses −6°, nautical twilight −12°, astronomical darkness −18°, and sunrise/sunset −0.833°. The original reference schedules for November 9–10, 2026 are preserved; other dates use the original approximate solar algorithm. Observed brightness varies with weather and local conditions. In summer, when the Sun never reaches −18°, the page displays “No full darkness” and ends its timeline at nautical dusk.
+Open [the local dashboard](http://localhost:5173/warsaw-sunset/).
 
 ## Build and verify
 
-Vite writes the production site to `dist/`. Use the preview command to inspect it at [the local Pages path](http://localhost:4173/warsaw-sunset/).
-
-```sh
-npm test
-npm run build
-npm run preview
-```
+- `npm test` runs the JavaScript tests with Node.js.
+- `npm run build` uses Vite to bundle the site into `dist/`.
+- `npm run preview` serves the built files at [the local preview URL](http://localhost:4173/warsaw-sunset/). Build first to refresh the files in `dist/`.
 
 Checks cover city switching, remembered selections, unavailable storage, local date rollover, daylight saving transitions, all seven milestones, summer dawn across UTC midnight and summer twilight without astronomical night. They also exercise every city throughout 2027 and every Warsaw date in 2026–2028.
 
@@ -43,9 +37,17 @@ Checks cover city switching, remembered selections, unavailable storage, local d
 
 ## GitHub Pages
 
-GitHub Pages serves the root of `migration/github-pages` with `.nojekyll`. The source page uses relative URLs for the stylesheet, favicon and ES modules. GitHub Actions runs the tests and verifies the Vite build for pull requests and pushes to the publishing branch.
+GitHub Actions runs `npm ci`, `npm test`, and `npm run build` for pull requests and pushes to `migration/github-pages`. The Vite build in CI verifies that the site can be bundled.
+
+A separate GitHub Pages deployment publishes the source HTML, CSS, and JavaScript from the root of `migration/github-pages` with `.nojekyll`. The source page uses relative URLs for the stylesheet, favicon, and ES modules.
 
 Make future changes on a separate working branch and use a pull request into the publishing branch.
+
+## Solar calculations
+
+Solar events are calculated in the browser for the selected city. Dates and times include local daylight saving changes, regardless of the visitor's timezone. The page refreshes every second and recalculates when the city's local date changes.
+
+Civil twilight uses −6°, nautical twilight −12°, astronomical darkness −18°, and sunrise/sunset −0.833°. The original reference schedules for November 9–10, 2026 are preserved; other dates use the original approximate solar algorithm. Observed brightness varies with weather and local conditions. In summer, when the Sun never reaches −18°, the page displays “No full darkness” and ends its timeline at nautical dusk.
 
 ## Evening display
 
